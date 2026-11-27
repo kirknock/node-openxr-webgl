@@ -1,0 +1,30 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      # Mesa EGL/GLES 3 (llvmpipe, surfaceless) for the gl test group.
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libegl1 libgles2 libegl-mesa0 libgbm1 libgl1-mesa-dri
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run build
+      # The xr group needs a live OpenXR runtime and is run by hand.
+      - run: npm run test:gl
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+      - run: npm pack --dry-run

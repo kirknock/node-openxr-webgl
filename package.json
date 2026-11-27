@@ -1,0 +1,84 @@
+{
+  "name": "@kirknock/node-openxr-webgl",
+  "version": "0.3.0",
+  "type": "module",
+  "description": "The WebGL2 renderer: a first-party WebGL2 shim over the OpenXR session's own EGL/GLES 3 context.",
+  "license": "MIT",
+  "author": "kirknock",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kirknock/node-openxr-webgl.git"
+  },
+  "homepage": "https://github.com/kirknock/node-openxr-webgl#readme",
+  "bugs": {
+    "url": "https://github.com/kirknock/node-openxr-webgl/issues"
+  },
+  "keywords": [
+    "webgl",
+    "webgl2",
+    "openxr",
+    "webxr",
+    "xr",
+    "vr",
+    "egl",
+    "gles",
+    "babylonjs",
+    "koffi",
+    "node"
+  ],
+  "exports": {
+    "./*.js": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "scripts": {
+    "build": "node -e \"fs.rmSync('dist', { recursive: true, force: true })\" && tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "lint": "eslint src tests",
+    "test": "nodexr-test all",
+    "test:pure": "nodexr-test pure",
+    "test:gl": "nodexr-test gl",
+    "test:xr": "nodexr-test xr",
+    "test:webgpu": "nodexr-test webgpu",
+    "push": "npm run build && npx --yes yalc@1.0.0-pre.53 publish --push",
+    "gen:gl": "node scripts/gen-gl-constants.mjs",
+    "pattern": "tsx src/tools/pattern.ts",
+    "probe:input": "tsx src/tools/probe-input.ts",
+    "probe:env": "tsx src/tools/probe-env.ts",
+    "smoke:canvas2d": "tsx tests/canvas2d-smoke.ts",
+    "smoke:conformance": "tsx tests/conformance-smoke.ts",
+    "smoke:webgl2": "tsx tests/webgl2-smoke.ts",
+    "prepack": "npm run build"
+  },
+  "peerDependencies": {
+    "@kirknock/node-openxr-core": "^0.3.1",
+    "@babylonjs/core": "9.33.2",
+    "koffi": "2.16.3"
+  },
+  "devDependencies": {
+    "@babylonjs/core": "9.33.2",
+    "@babylonjs/loaders": "9.33.2",
+    "@kirknock/node-openxr-core": "^0.3.1",
+    "@napi-rs/canvas": "1.0.11",
+    "@types/node": "^24.0.0",
+    "@types/webxr": "^0.5.14",
+    "eslint": "10.13.0",
+    "iwer": "2.7.0",
+    "koffi": "2.16.3",
+    "tsx": "^4.20.0",
+    "typescript": "^5.6.0",
+    "typescript-eslint": "8.70.0"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}
