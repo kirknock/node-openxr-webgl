@@ -28,6 +28,7 @@
   ],
   "exports": {
     "./*.js": {
+      "source": "./src/*.ts",
       "types": "./dist/*.d.ts",
       "default": "./dist/*.js"
     },
@@ -49,7 +50,6 @@
     "test:gl": "nodexr-test gl",
     "test:xr": "nodexr-test xr",
     "test:webgpu": "nodexr-test webgpu",
-    "push": "npm run build && npx --yes yalc@1.0.0-pre.53 publish --push",
     "gen:gl": "node scripts/gen-gl-constants.mjs",
     "pattern": "tsx src/tools/pattern.ts",
     "probe:input": "tsx src/tools/probe-input.ts",
