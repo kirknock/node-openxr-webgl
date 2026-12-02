@@ -9,6 +9,7 @@
  *   - locals declared without a value start at zero, as in a browser: a
  *     struct accumulated into (Babylon's area lights) and a builtin
  *   - getShaderSource returns the page's own source
+ *   - a uniform value given as a string converts to a number, as in a browser
  */
 import { resolveProfile } from "@kirknock/node-openxr-core/profile.js";
 import { createHeadlessGlesContext } from "../src/gles-ffi.js";
@@ -102,6 +103,14 @@ const zeroed = program(
 );
 if (draw(zeroed) !== 255) fail("locals declared without a value do not start at zero");
 console.log("[shader-source] uninitialized locals: zero");
+
+// 4. uniform1f(location, "0.5"): WebIDL converts the string (Babylon's custom procedural textures).
+const halfRed = program("#version 300 es\nprecision highp float;\nuniform float v;\nout vec4 o;\nvoid main() { o = vec4(v, 0.0, 0.0, 1.0); }");
+g.useProgram(halfRed);
+g.uniform1f(g.getUniformLocation(halfRed, "v"), "0.5");
+const red = draw(halfRed);
+if (red < 126 || red > 129) fail(`uniform1f with "0.5" drew red ${red}, not ~128`);
+console.log("[shader-source] uniform value as a string: converted");
 
 if (g.getError() !== g.NO_ERROR) fail("GL error");
 console.log("SHADER-SOURCE SMOKE: PASS");

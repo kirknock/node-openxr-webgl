@@ -62,8 +62,11 @@ type VectorSetter = (location: Location, values: ArrayLike<number>, srcOffset?: 
 type MatrixSetter = (location: Location, transpose: boolean, values: ArrayLike<number>, srcOffset?: number, srcLength?: number) => void;
 
 // A missing uniform's location is null (WebGL ignores the call); `== null` also covers undefined.
+// Values convert to numbers as WebIDL does in a browser: Babylon's custom
+// procedural textures pass uniforms from their JSON config, where "0.5" is a
+// string (koffi rejects it).
 const scalar = (fn: RawFn): ScalarSetter => (location, ...values) => {
-  if (location != null) fn(location.location, ...values);
+  if (location != null) fn(location.location, ...values.map(Number));
 };
 const vector = <T extends Float32Array | Int32Array>(fn: RawFn, size: number, make: new (values: ArrayLike<number>) => T): VectorSetter =>
   (location, values, srcOffset = 0, srcLength = 0) => {
