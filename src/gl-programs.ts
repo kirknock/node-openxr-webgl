@@ -7,6 +7,7 @@
 import { GL_CONSTANTS as C } from "./generated/gl-constants.gen.js";
 import type { RawFn, RawGl } from "./gles3-bindings.js";
 import { GlProgram, GlShader, GlUniformLocation, nameOf, WebGLShaderPrecisionFormatShim } from "./gl-objects.js";
+import { webglShaderSource } from "./shader-source.js";
 
 const INT_VEC_TYPES = new Set<number>([
   C.INT, C.INT_VEC2, C.INT_VEC3, C.INT_VEC4,
@@ -77,6 +78,7 @@ const matrix = (fn: RawFn, size: number): MatrixSetter => (location, transpose, 
 };
 
 export function programMethods(raw: RawGl) {
+  const sources = new WeakMap<GlShader, string>();
   const cstr = (buf: Buffer, len: number): string => buf.toString("utf8", 0, Math.max(0, len)).replace(/\0+$/g, "");
   /** An info log or source: its length from `lengthPname`, then the string. */
   const readString = (getiv: RawFn, read: RawFn, name: number, lengthPname: number): string => {
@@ -118,7 +120,12 @@ export function programMethods(raw: RawGl) {
     deleteShader: (s: GlShader | null) => {
       if (s !== null && s !== undefined) raw.glDeleteShader(s.name);
     },
-    shaderSource: (s: GlShader, source: string) => raw.glShaderSource(s.name, 1, [source], null),
+    // WebGL's std140-only uniform blocks and desktop precision (shader-source.ts).
+    // getShaderSource answers with the page's own source, as a browser does.
+    shaderSource: (s: GlShader, source: string) => {
+      sources.set(s, source);
+      raw.glShaderSource(s.name, 1, [webglShaderSource(source)], null);
+    },
     compileShader: (s: GlShader) => raw.glCompileShader(s.name),
     getShaderParameter: (s: GlShader, pname: number): boolean | number => {
       const out = new Int32Array(1);
@@ -127,7 +134,7 @@ export function programMethods(raw: RawGl) {
       return out[0];
     },
     getShaderInfoLog: (s: GlShader): string => readString(raw.glGetShaderiv, raw.glGetShaderInfoLog, s.name, C.INFO_LOG_LENGTH),
-    getShaderSource: (s: GlShader): string => readString(raw.glGetShaderiv, raw.glGetShaderSource, s.name, C.SHADER_SOURCE_LENGTH),
+    getShaderSource: (s: GlShader): string => sources.get(s) ?? readString(raw.glGetShaderiv, raw.glGetShaderSource, s.name, C.SHADER_SOURCE_LENGTH),
     getShaderPrecisionFormat: (shaderType: number, precisionType: number): WebGLShaderPrecisionFormatShim => {
       const range = new Int32Array(2);
       const precision = new Int32Array(1);
