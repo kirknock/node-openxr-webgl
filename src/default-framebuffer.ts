@@ -57,7 +57,33 @@ export class DefaultFramebuffer {
     if (status !== C.FRAMEBUFFER_COMPLETE) {
       throw new Error(`webgl2-shim: default framebuffer target incomplete (0x${status.toString(16)})`);
     }
+    this.clearDepthStencil();
     this.presentActive = true;
+  }
+
+  /**
+   * Depth 1, stencil 0: what WebGL's drawing buffer starts with, and what an
+   * XR frame's framebuffer holds at the start of each frame. GLES leaves a new
+   * renderbuffer undefined (Mesa: depth 0), and a page that draws into the
+   * canvas with depth testing on without clearing it first (a frame graph's
+   * last post process) drew nothing. glClear obeys the scissor test and the
+   * depth and stencil write masks: those are set for the clear and restored.
+   */
+  private clearDepthStencil(): void {
+    const raw = this.raw;
+    const scissor = Number(raw.glIsEnabled(C.SCISSOR_TEST)) !== 0;
+    const depthMask = new Uint8Array(1);
+    raw.glGetBooleanv(C.DEPTH_WRITEMASK, depthMask);
+    const stencilFront = this.integer(C.STENCIL_WRITEMASK);
+    const stencilBack = this.integer(C.STENCIL_BACK_WRITEMASK);
+    if (scissor) raw.glDisable(C.SCISSOR_TEST);
+    raw.glDepthMask(1);
+    raw.glStencilMask(0xff);
+    raw.glClearBufferfi(C.DEPTH_STENCIL, 0, 1, 0);
+    if (scissor) raw.glEnable(C.SCISSOR_TEST);
+    raw.glDepthMask(depthMask[0]);
+    raw.glStencilMaskSeparate(C.FRONT, stencilFront);
+    raw.glStencilMaskSeparate(C.BACK, stencilBack);
   }
 
   /** RGBA8 pixels of a foreign texture through a scratch FBO (diagnostics); rebinds the default framebuffer. */
