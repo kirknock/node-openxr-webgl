@@ -19,6 +19,7 @@ import koffi from "koffi";
 import { GL_CONSTANTS as C } from "./generated/gl-constants.gen.js";
 import { createSecondGlesContext, headlessGlesContext } from "./gles-ffi.js";
 import { createWebGL2Context, type WebGL2Shim, type WebGL2ShimExtras } from "./webgl2-shim.js";
+import { setCanvasWebGLFactory } from "@kirknock/node-openxr-core/platform/canvas-2d.js";
 
 interface SizedCanvas {
   width: number;
@@ -144,4 +145,18 @@ export function createOffscreenWebGL2(canvas: SizedCanvas): OffscreenWebGL2 | nu
       }
     },
   };
+}
+
+/**
+ * Canvases the page creates get their own WebGL2 context. createBrowserEnvironment
+ * installs it on WebGL2 pages; a WebGPU page installs it after creating a GLES
+ * context (createHeadlessGlesContext), as a browser offers WebGL there too
+ * (Babylon's DumpTools always draw with WebGL).
+ */
+export function installCanvasWebGL(): void {
+  setCanvasWebGLFactory((element) => {
+    const offscreen = createOffscreenWebGL2(element);
+    if (offscreen !== null) (offscreen.gl as unknown as { canvas: unknown }).canvas = element;
+    return offscreen;
+  });
 }
