@@ -6,6 +6,7 @@
  *     with depth testing on (LESS) and a stencil test for 0 lands without a
  *     clear first. Babylon's frame graphs draw their last post process into
  *     the canvas that way; on Mesa's undefined (zero) depth it drew nothing.
+ *   - drawBuffers([BACK]) and readBuffer(BACK) work on it, as on a canvas
  *   - setting the target leaves the page's scissor test and depth and
  *     stencil write masks as they were
  */
@@ -69,5 +70,13 @@ if (px[0] !== 255 || px[3] !== 255) fail(`a depth- and stencil-tested draw left 
 console.log("[default-framebuffer] fresh target: depth 1, stencil 0");
 
 if (g.getError() !== g.NO_ERROR) fail("GL error");
+
+// WebGL's default framebuffer takes [BACK] and BACK; an FBO only COLOR_ATTACHMENTn.
+g.drawBuffers([g.BACK]);
+g.readBuffer(g.BACK);
+const err = g.getError();
+if (err !== g.NO_ERROR) fail(`drawBuffers([BACK]) / readBuffer(BACK) on the default framebuffer: GL error 0x${err.toString(16)}`);
+console.log("[default-framebuffer] drawBuffers([BACK]) and readBuffer(BACK) accepted");
+
 console.log("DEFAULT FRAMEBUFFER SMOKE: PASS");
 process.exit(0);

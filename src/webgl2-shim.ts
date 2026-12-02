@@ -90,6 +90,12 @@ export function installWebGL2GlobalClasses(): void {
 
 function shimMethods(raw: RawGl, defaultFramebuffer: DefaultFramebuffer, textures: ReturnType<typeof textureMethods>["methods"]) {
   const missingMethodCalls = new Set<string>();
+  /** The GL framebuffer bound for `binding` (DRAW_/READ_FRAMEBUFFER_BINDING). */
+  const boundFramebuffer = (binding: number): number => {
+    const out = new Int32Array(1);
+    raw.glGetIntegerv(binding, out);
+    return out[0];
+  };
   /** WebGL2's indexed state is ES 3.2: calls `fn` when the driver has it, else warns once. */
   const optional = (method: string, fn: RawFn | undefined, call: (fn: RawFn) => void): void => {
     if (fn !== undefined) {
@@ -236,8 +242,17 @@ function shimMethods(raw: RawGl, defaultFramebuffer: DefaultFramebuffer, texture
       raw.glDrawArraysInstanced(mode, first, count, instanceCount),
     drawElementsInstanced: (mode: number, count: number, type: number, offset: number, instanceCount: number) =>
       raw.glDrawElementsInstanced(mode, count, type, offset, instanceCount),
-    drawBuffers: (buffers: ArrayLike<number>) => raw.glDrawBuffers(buffers.length, Int32Array.from(buffers)),
-    readBuffer: (src: number) => raw.glReadBuffer(src),
+    // WebGL's default framebuffer takes [BACK] / BACK; the FBO standing in for
+    // it takes COLOR_ATTACHMENT0 (Babylon's frame graphs clear the canvas
+    // through drawBuffers([BACK]), an INVALID_OPERATION on the FBO).
+    drawBuffers: (buffers: ArrayLike<number>) => {
+      const onDefault = boundFramebuffer(C.DRAW_FRAMEBUFFER_BINDING) === defaultFramebuffer.name();
+      raw.glDrawBuffers(buffers.length, Int32Array.from(buffers, (x) => (onDefault && x === C.BACK ? C.COLOR_ATTACHMENT0 : x)));
+    },
+    readBuffer: (src: number) => {
+      const onDefault = boundFramebuffer(C.READ_FRAMEBUFFER_BINDING) === defaultFramebuffer.name();
+      raw.glReadBuffer(onDefault && src === C.BACK ? C.COLOR_ATTACHMENT0 : src);
+    },
     clearBufferfv: (buffer: number, drawbuffer: number, values: ArrayLike<number>) => raw.glClearBufferfv(buffer, drawbuffer, Float32Array.from(values)),
     clearBufferiv: (buffer: number, drawbuffer: number, values: ArrayLike<number>) => raw.glClearBufferiv(buffer, drawbuffer, Int32Array.from(values)),
     clearBufferuiv: (buffer: number, drawbuffer: number, values: ArrayLike<number>) => raw.glClearBufferuiv(buffer, drawbuffer, Int32Array.from(values)),
