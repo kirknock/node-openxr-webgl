@@ -189,6 +189,9 @@ const PROTOTYPES: Record<string, string> = {
     "void glInvalidateSubFramebuffer(uint32_t target, int32_t numAttachments, const void *attachments, int32_t x, int32_t y, int32_t width, int32_t height)",
   glReadPixels:
     "void glReadPixels(int32_t x, int32_t y, int32_t width, int32_t height, uint32_t format, uint32_t type, void *pixels)",
+  // The same symbol, writing into the bound PIXEL_PACK_BUFFER at a byte offset (WebGL2's readPixels(..., offset)).
+  glReadPixelsOffset:
+    "void glReadPixels(int32_t x, int32_t y, int32_t width, int32_t height, uint32_t format, uint32_t type, int64_t offset)",
   glRenderbufferStorage: "void glRenderbufferStorage(uint32_t target, uint32_t internalformat, int32_t width, int32_t height)",
   glRenderbufferStorageMultisample:
     "void glRenderbufferStorageMultisample(uint32_t target, int32_t samples, uint32_t internalformat, int32_t width, int32_t height)",

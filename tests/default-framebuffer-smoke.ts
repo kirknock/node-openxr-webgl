@@ -7,6 +7,8 @@
  *     clear first. Babylon's frame graphs draw their last post process into
  *     the canvas that way; on Mesa's undefined (zero) depth it drew nothing.
  *   - drawBuffers([BACK]) and readBuffer(BACK) work on it, as on a canvas
+ *   - readPixels into a PIXEL_PACK_BUFFER at an offset (Babylon's async
+ *     readback: Gaussian-splat streaming validates its GPU decode with it)
  *   - setting the target leaves the page's scissor test and depth and
  *     stencil write masks as they were
  */
@@ -68,6 +70,16 @@ const px = new Uint8Array(4);
 g.readPixels(1, 1, 1, 1, g.RGBA, g.UNSIGNED_BYTE, px);
 if (px[0] !== 255 || px[3] !== 255) fail(`a depth- and stencil-tested draw left ${[...px].join(",")}: depth is not 1 or stencil not 0`);
 console.log("[default-framebuffer] fresh target: depth 1, stencil 0");
+
+const pack = g.createBuffer();
+g.bindBuffer(g.PIXEL_PACK_BUFFER, pack);
+g.bufferData(g.PIXEL_PACK_BUFFER, 8, g.STREAM_READ);
+g.readPixels(1, 1, 1, 1, g.RGBA, g.UNSIGNED_BYTE, 4);
+const packed = new Uint8Array(8);
+g.getBufferSubData(g.PIXEL_PACK_BUFFER, 0, packed);
+g.bindBuffer(g.PIXEL_PACK_BUFFER, null);
+if (packed[4] !== 255 || packed[7] !== 255 || packed[0] !== 0) fail(`readPixels into a pack buffer at offset 4 gave ${[...packed].join(",")}`);
+console.log("[default-framebuffer] readPixels into a PIXEL_PACK_BUFFER at an offset");
 
 if (g.getError() !== g.NO_ERROR) fail("GL error");
 

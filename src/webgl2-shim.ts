@@ -293,7 +293,11 @@ function shimMethods(raw: RawGl, defaultFramebuffer: DefaultFramebuffer, texture
       return out[0];
     },
     readPixels: (x: number, y: number, w: number, h: number, format: number, type: number, pixels?: ArrayBufferView | number): ArrayBufferView | undefined => {
-      if (typeof pixels === "number") throw new Error("webgl2-shim: PBO readPixels (offset) is not supported");
+      // Into the bound PIXEL_PACK_BUFFER (Babylon's async readbacks: PBO + fence).
+      if (typeof pixels === "number") {
+        raw.glReadPixelsOffset(x, y, w, h, format, type, pixels);
+        return undefined;
+      }
       const out = pixels ?? (type === C.FLOAT ? new Float32Array(w * h * 4) : new Uint8Array(w * h * 4));
       raw.glReadPixels(x, y, w, h, format, type, out);
       return pixels === undefined ? out : undefined;
