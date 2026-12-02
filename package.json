@@ -60,14 +60,14 @@
     "prepack": "npm run build"
   },
   "peerDependencies": {
-    "@kirknock/node-openxr-core": "^0.3.3",
+    "@kirknock/node-openxr-core": "^0.3.4",
     "@babylonjs/core": "9.33.2",
     "koffi": "2.16.3"
   },
   "devDependencies": {
     "@babylonjs/core": "9.33.2",
     "@babylonjs/loaders": "9.33.2",
-    "@kirknock/node-openxr-core": "^0.3.3",
+    "@kirknock/node-openxr-core": "^0.3.4",
     "@napi-rs/canvas": "1.0.11",
     "@types/node": "^24.0.0",
     "@types/webxr": "^0.5.14",
