@@ -2,7 +2,8 @@
  * The shim's capability queries: getParameter with WebGL's return shapes,
  * browser-style VERSION strings, and getExtension — WebGL1-era caps that
  * WebGL2 folded into core reported present, the float render-target and
- * anisotropy extensions mapped onto the native ones.
+ * anisotropy extensions mapped onto the native ones, and
+ * OES_draw_buffers_indexed over the ES 3.2 indexed-state entry points.
  */
 import { GL_CONSTANTS as C } from "./generated/gl-constants.gen.js";
 import type { RawGl } from "./gles3-bindings.js";
@@ -45,6 +46,30 @@ export function capabilityMethods(raw: RawGl) {
       .split(" ")
       .filter((s) => s.length > 0);
 
+  const indexedEntryPoints = ["glEnablei", "glDisablei", "glBlendEquationSeparatei", "glBlendFuncSeparatei", "glColorMaski"];
+  let drawBuffersIndexedExtension: object | null | undefined;
+  const drawBuffersIndexed = (): object | null => {
+    if (drawBuffersIndexedExtension !== undefined) return drawBuffersIndexedExtension;
+    const native = new Set(extensions());
+    const supported =
+      (esAtLeast32 || native.has("GL_OES_draw_buffers_indexed") || native.has("GL_EXT_draw_buffers_indexed")) &&
+      indexedEntryPoints.every((fn) => raw[fn] !== undefined);
+    const bool = (v: boolean): number => (v ? 1 : 0);
+    drawBuffersIndexedExtension = supported
+      ? {
+          enableiOES: (target: number, index: number) => raw.glEnablei(target, index),
+          disableiOES: (target: number, index: number) => raw.glDisablei(target, index),
+          blendEquationiOES: (buf: number, mode: number) => raw.glBlendEquationSeparatei(buf, mode, mode),
+          blendEquationSeparateiOES: (buf: number, modeRGB: number, modeAlpha: number) => raw.glBlendEquationSeparatei(buf, modeRGB, modeAlpha),
+          blendFunciOES: (buf: number, src: number, dst: number) => raw.glBlendFuncSeparatei(buf, src, dst, src, dst),
+          blendFuncSeparateiOES: (buf: number, srcRGB: number, dstRGB: number, srcAlpha: number, dstAlpha: number) =>
+            raw.glBlendFuncSeparatei(buf, srcRGB, dstRGB, srcAlpha, dstAlpha),
+          colorMaskiOES: (buf: number, r: boolean, g: boolean, b: boolean, a: boolean) => raw.glColorMaski(buf, bool(r), bool(g), bool(b), bool(a)),
+        }
+      : null;
+    return drawBuffersIndexedExtension;
+  };
+
   const extensionFor = (name: string): object | null => {
     if (name === "WEBGL_debug_renderer_info") {
       return { UNMASKED_VENDOR_WEBGL: UNMASKED_VENDOR, UNMASKED_RENDERER_WEBGL: UNMASKED_RENDERER };
@@ -84,6 +109,11 @@ export function capabilityMethods(raw: RawGl) {
         : null;
     }
     if ((name === "OES_texture_float_linear" || name === "EXT_float_blend") && native.has(`GL_${name}`)) return {};
+    // Per-draw-buffer blend state: core in GLES 3.2 (glEnablei, glBlendFuncSeparatei,
+    // ...), resolved optionally in gles3-bindings.ts. Without it Babylon's
+    // caps.blendParametersPerTarget is false, and the geometry buffer renderer
+    // and FrameGraph geometry tasks refuse transparent mesh-blending tags.
+    if (name === "OES_draw_buffers_indexed") return drawBuffersIndexed();
     // Lets Babylon poll for link completion instead of waiting on LINK_STATUS,
     // so a material's first use does not stall the frame on its shaders.
     if (name === "KHR_parallel_shader_compile" && native.has("GL_KHR_parallel_shader_compile")) {

@@ -6,7 +6,8 @@
  *   b) shader triangle through the full shim API surface (wrappers,
  *      uniforms, FBO) — mirrors the raw koffi probe but via WebGL calls;
  *      b2) WebGL2 argument semantics the shim maps onto GLES (element
- *      offsets, matrix uniforms, FLIP_Y on sub-image uploads)
+ *      offsets, matrix uniforms, FLIP_Y on sub-image and non-RGBA8 uploads
+ *      but not on ImageBitmaps, OES_draw_buffers_indexed)
  *   c) Babylon.js Engine (WebGL2) on the shim: demo scene rendered into a
  *      RenderTargetTexture with pixel-verified output
  *
@@ -175,6 +176,36 @@ void main() { fragColor = tint; }`,
     g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, tex, 0);
     const rows = g.readPixels(0, 0, 1, 2, g.RGBA, g.UNSIGNED_BYTE) as Uint8Array;
     if (!(rows[1] === 255 && rows[4] === 255)) fail(`level b2: flipped texSubImage2D rows are ${Array.from(rows).join(",")} (want green below red)`);
+
+    // ...and to data of other formats (one-channel rows, padded to UNPACK_ALIGNMENT 4).
+    const red = g.createTexture();
+    g.bindTexture(g.TEXTURE_2D, red);
+    g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, 1);
+    g.texImage2D(g.TEXTURE_2D, 0, g.R8, 1, 2, 0, g.RED, g.UNSIGNED_BYTE, new Uint8Array([200, 0, 0, 0, 50, 0, 0, 0]));
+    g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, 0);
+    g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, red, 0);
+    const redRows = g.readPixels(0, 0, 1, 2, g.RGBA, g.UNSIGNED_BYTE) as Uint8Array;
+    if (!(redRows[0] === 50 && redRows[4] === 200)) fail(`level b2: flipped R8 rows are ${redRows[0]},${redRows[4]} (want 50 below 200)`);
+
+    // ...but not to an ImageBitmap (a decoded image with close()): its own imageOrientation decides.
+    const bitmap = Object.assign(new Uint8Array([255, 0, 0, 255, 0, 255, 0, 255]), { width: 1, height: 2, close() {} });
+    g.bindTexture(g.TEXTURE_2D, tex);
+    g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, 1);
+    g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, bitmap);
+    g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, 0);
+    g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, tex, 0);
+    const bitmapRows = g.readPixels(0, 0, 1, 2, g.RGBA, g.UNSIGNED_BYTE) as Uint8Array;
+    if (!(bitmapRows[0] === 255 && bitmapRows[5] === 255)) fail(`level b2: ImageBitmap rows are ${Array.from(bitmapRows).join(",")} (want red first: FLIP_Y ignored)`);
+
+    // OES_draw_buffers_indexed, over the ES 3.2 indexed state (Babylon's blendParametersPerTarget).
+    const indexed = g.getExtension("OES_draw_buffers_indexed");
+    if (gles.glVersion.includes("OpenGL ES 3.2")) {
+      if (indexed === null) fail("level b2: OES_draw_buffers_indexed missing on GLES 3.2");
+      indexed.enableiOES(g.BLEND, 0);
+      indexed.blendFuncSeparateiOES(0, g.ONE, g.ZERO, g.ONE, g.ZERO);
+      indexed.colorMaskiOES(0, true, true, true, true);
+      indexed.disableiOES(g.BLEND, 0);
+    }
     if (g.getError() !== g.NO_ERROR) fail("level b2: GL error");
     g.bindFramebuffer(g.FRAMEBUFFER, null);
   }

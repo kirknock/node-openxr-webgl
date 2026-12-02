@@ -4,8 +4,12 @@
  * semantics on top of GLES:
  *
  *  - UNPACK_FLIP_Y_WEBGL (and the other WebGL-only pixelStorei pnames, which
- *    a GL driver would reject) is applied on the CPU: browsers flip both DOM
- *    sources and ArrayBufferView data, so RGBA8 uploads are flipped here.
+ *    a GL driver would reject) is applied on the CPU, as a browser applies it:
+ *    to DOM sources and to uncompressed ArrayBufferView data of any format and
+ *    type, but not to ImageBitmaps, whose own imageOrientation decides (WebGL
+ *    spec 5.14.8). Babylon's WebGL engine asks for bitmaps flipped at decode
+ *    (needsInvertingBitmap) and then sets FLIP_Y as well: flipping them again
+ *    put every image texture upside down.
  *  - The DOM-source overloads take decoded images from the headless image
  *    polyfill (a Uint8Array subclass with width/height getters), 2D canvases
  *    (read through getImageData) and ImageData — headless has no real DOM
@@ -33,14 +37,45 @@ const WEBGL_ONLY_PIXELSTORE = new Set<number>([C.UNPACK_FLIP_Y_WEBGL, C.UNPACK_P
 
 type DomPixels = Uint8Array & { width: number; height: number };
 
-/** CPU vertical flip of an RGBA8 buffer (browser UNPACK_FLIP_Y semantics). */
-function flippedCopy(data: Uint8Array, width: number, height: number): Uint8Array {
-  const rowBytes = width * 4;
+/** CPU vertical flip of `height` rows of `rowBytes` each, rows `stride` apart (browser UNPACK_FLIP_Y semantics). */
+function flippedCopy(data: Uint8Array, rowBytes: number, height: number, stride = rowBytes): Uint8Array {
   const out = new Uint8Array(data.length);
   for (let row = 0; row < height; row++) {
-    out.set(data.subarray(row * rowBytes, (row + 1) * rowBytes), (height - 1 - row) * rowBytes);
+    out.set(data.subarray(row * stride, row * stride + rowBytes), (height - 1 - row) * stride);
   }
   return out;
+}
+
+/**
+ * An ImageBitmap: the platform's decoded images (node-openxr-core
+ * image-polyfill DecodedImage, a Uint8Array with width/height and close()),
+ * which is what createImageBitmap and Babylon's bitmap loading produce.
+ */
+function isImageBitmap(source: unknown): boolean {
+  return source instanceof Uint8Array && typeof (source as { close?: unknown }).close === "function";
+}
+
+/** Channels per pixel of an upload's `format` (0: not an uncompressed format the shim knows). */
+const FORMAT_CHANNELS = new Map<number, number>([
+  [C.RGBA, 4], [C.RGBA_INTEGER, 4], [C.RGB, 3], [C.RGB_INTEGER, 3], [C.RG, 2], [C.RG_INTEGER, 2],
+  [C.RED, 1], [C.RED_INTEGER, 1], [C.ALPHA, 1], [C.LUMINANCE, 1], [C.LUMINANCE_ALPHA, 2],
+  [C.DEPTH_COMPONENT, 1], [C.DEPTH_STENCIL, 1],
+]);
+/** Bytes per channel of a `type`; packed types are bytes per whole pixel (channels 1). */
+const TYPE_BYTES = new Map<number, number>([
+  [C.UNSIGNED_BYTE, 1], [C.BYTE, 1], [C.UNSIGNED_SHORT, 2], [C.SHORT, 2], [C.HALF_FLOAT, 2], [C.UNSIGNED_INT, 4], [C.INT, 4], [C.FLOAT, 4],
+]);
+const PACKED_TYPE_BYTES = new Map<number, number>([
+  [C.UNSIGNED_SHORT_5_6_5, 2], [C.UNSIGNED_SHORT_4_4_4_4, 2], [C.UNSIGNED_SHORT_5_5_5_1, 2],
+  [C.UNSIGNED_INT_2_10_10_10_REV, 4], [C.UNSIGNED_INT_10F_11F_11F_REV, 4], [C.UNSIGNED_INT_5_9_9_9_REV, 4],
+  [C.UNSIGNED_INT_24_8, 4], [C.FLOAT_32_UNSIGNED_INT_24_8_REV, 8],
+]);
+
+/** Bytes per pixel of format/type, or 0 if unknown. */
+function bytesPerPixel(format: number, type: number): number {
+  const packed = PACKED_TYPE_BYTES.get(type);
+  if (packed !== undefined) return packed;
+  return (FORMAT_CHANNELS.get(format) ?? 0) * (TYPE_BYTES.get(type) ?? 0);
 }
 
 /**
@@ -98,7 +133,7 @@ export function textureMethods(raw: RawGl) {
   const uploadDom = (source: unknown, format: number, upload: (width: number, height: number, bytes: Uint8Array) => void): boolean => {
     const pixels = asDomPixels(source);
     if (pixels === null) return false;
-    const rgba = unpackFlipY ? flippedCopy(pixels, pixels.width, pixels.height) : pixels;
+    const rgba = unpackFlipY && !isImageBitmap(source) ? flippedCopy(pixels, pixels.width * 4, pixels.height) : pixels;
     if (format === C.RGB) {
       raw.glPixelStorei(C.UNPACK_ALIGNMENT, 1);
       upload(pixels.width, pixels.height, rgbFromRgba(rgba));
@@ -112,15 +147,28 @@ export function textureMethods(raw: RawGl) {
     upload(pixels.width, pixels.height, rgba);
     return true;
   };
-  /** ArrayBufferView data of a sized upload, flipped when FLIP_Y is set (RGBA8 only). */
+  /**
+   * ArrayBufferView data of a sized upload, its rows reversed when FLIP_Y is
+   * set: any uncompressed format and type, rows padded to UNPACK_ALIGNMENT,
+   * the result a view of the same kind as `pixels`.
+   */
   const sizedPixels = (pixels: ArrayBufferView | null | undefined, width: number, height: number, format: number, type: number) => {
     if (!unpackFlipY || pixels === null || pixels === undefined) return pixels ?? null;
-    if (pixels instanceof Uint8Array && format === C.RGBA && type === C.UNSIGNED_BYTE) return flippedCopy(pixels, width, height);
-    if (!warnedNoFlip) {
-      warnedNoFlip = true;
-      webgl2ShimLog.warn("UNPACK_FLIP_Y ignored for non-RGBA8 upload");
+    const bpp = bytesPerPixel(format, type);
+    if (bpp === 0) {
+      if (!warnedNoFlip) {
+        warnedNoFlip = true;
+        webgl2ShimLog.warn(`UNPACK_FLIP_Y ignored for an upload of format 0x${format.toString(16)}, type 0x${type.toString(16)}`);
+      }
+      return pixels;
     }
-    return pixels;
+    const rowBytes = width * bpp;
+    const stride = Math.ceil(rowBytes / unpackAlignment) * unpackAlignment;
+    const bytes = new Uint8Array(pixels.buffer, pixels.byteOffset, Math.min(pixels.byteLength, stride * (height - 1) + rowBytes));
+    const flipped = flippedCopy(bytes, rowBytes, height, stride);
+    const View = pixels.constructor as new (buffer: ArrayBuffer, byteOffset: number, length: number) => ArrayBufferView;
+    const element = (pixels as unknown as { BYTES_PER_ELEMENT?: number }).BYTES_PER_ELEMENT ?? 1;
+    return element === 1 || flipped.byteLength % element === 0 ? new View(flipped.buffer as ArrayBuffer, 0, flipped.byteLength / element) : flipped;
   };
   const domOverload = (what: string): never => {
     throw new Error(`webgl2-shim: ${what} DOM-source overload is not supported headless`);
