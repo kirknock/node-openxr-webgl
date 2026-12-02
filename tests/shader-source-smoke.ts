@@ -6,6 +6,8 @@
  *   - full precision whatever the shader says: an R32F texel of 2^20 + 1,
  *     fetched through a default-precision (lowp) sampler, stays exact, as on
  *     a desktop browser
+ *   - locals declared without a value start at zero, as in a browser: a
+ *     struct accumulated into (Babylon's area lights) and a builtin
  *   - getShaderSource returns the page's own source
  */
 import { resolveProfile } from "@kirknock/node-openxr-core/profile.js";
@@ -90,6 +92,16 @@ g.uniform1i(g.getUniformLocation(precise, "mask"), 1);
 g.activeTexture(g.TEXTURE0);
 if (draw(precise) !== 255) fail("2^20 + 1 through a default-precision sampler is not exact");
 console.log("[shader-source] default precision: full (2^20 + 1 exact)");
+
+// 3. Locals declared without a value are zero: a struct and a vec3 that the shader only adds to.
+const zeroed = program(
+  "#version 300 es\nprecision highp float;\nstruct info { vec3 diffuse; vec3 specular; float weights[2]; };\n" +
+    "info accumulate(vec3 x) { info result; result.diffuse += x; result.specular += x; result.weights[1] += 1.0; return result; }\n" +
+    "out vec4 o;\nvoid main() { info r = accumulate(vec3(0.25)); vec3 sum; sum += r.diffuse + r.specular; " +
+    "o = vec4(all(equal(sum, vec3(0.5))) && r.weights[0] == 0.0 && r.weights[1] == 1.0 ? 1.0 : 0.0, 0.0, 0.0, 1.0); }",
+);
+if (draw(zeroed) !== 255) fail("locals declared without a value do not start at zero");
+console.log("[shader-source] uninitialized locals: zero");
 
 if (g.getError() !== g.NO_ERROR) fail("GL error");
 console.log("SHADER-SOURCE SMOKE: PASS");
