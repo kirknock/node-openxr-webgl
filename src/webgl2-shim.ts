@@ -146,6 +146,8 @@ function shimMethods(raw: RawGl, defaultFramebuffer: DefaultFramebuffer, texture
     frontFace: (mode: number) => raw.glFrontFace(mode),
     lineWidth: (w: number) => raw.glLineWidth(w),
     polygonOffset: (factor: number, units: number) => raw.glPolygonOffset(factor, units),
+    sampleCoverage: (value: number, invert: boolean) => raw.glSampleCoverage(value, b(invert)),
+    hint: (target: number, mode: number) => raw.glHint(target, mode),
     scissor: (x: number, y: number, w: number, h: number) => raw.glScissor(x, y, w, h),
     stencilFunc: (func: number, ref: number, mask: number) => raw.glStencilFunc(func, ref, mask),
     stencilFuncSeparate: (face: number, func: number, ref: number, mask: number) => raw.glStencilFuncSeparate(face, func, ref, mask),
@@ -220,6 +222,19 @@ function shimMethods(raw: RawGl, defaultFramebuffer: DefaultFramebuffer, texture
     disableVertexAttribArray: (index: number) => raw.glDisableVertexAttribArray(index),
     enableVertexAttribArray: (index: number) => raw.glEnableVertexAttribArray(index),
     vertexAttribDivisor: (index: number, divisor: number) => raw.glVertexAttribDivisor(index, divisor),
+    // Constant attribute values; the 1-3 component forms fill the rest with (0, 0, 1) as GL does.
+    vertexAttrib1f: (index: number, x: number) => raw.glVertexAttrib4f(index, x, 0, 0, 1),
+    vertexAttrib2f: (index: number, x: number, y: number) => raw.glVertexAttrib4f(index, x, y, 0, 1),
+    vertexAttrib3f: (index: number, x: number, y: number, z: number) => raw.glVertexAttrib4f(index, x, y, z, 1),
+    vertexAttrib4f: (index: number, x: number, y: number, z: number, w: number) => raw.glVertexAttrib4f(index, x, y, z, w),
+    vertexAttrib1fv: (index: number, v: ArrayLike<number>) => raw.glVertexAttrib4f(index, v[0], 0, 0, 1),
+    vertexAttrib2fv: (index: number, v: ArrayLike<number>) => raw.glVertexAttrib4f(index, v[0], v[1], 0, 1),
+    vertexAttrib3fv: (index: number, v: ArrayLike<number>) => raw.glVertexAttrib4f(index, v[0], v[1], v[2], 1),
+    vertexAttrib4fv: (index: number, v: ArrayLike<number>) => raw.glVertexAttrib4f(index, v[0], v[1], v[2], v[3]),
+    vertexAttribI4i: (index: number, x: number, y: number, z: number, w: number) => raw.glVertexAttribI4i(index, x, y, z, w),
+    vertexAttribI4ui: (index: number, x: number, y: number, z: number, w: number) => raw.glVertexAttribI4ui(index, x, y, z, w),
+    vertexAttribI4iv: (index: number, v: ArrayLike<number>) => raw.glVertexAttribI4i(index, v[0], v[1], v[2], v[3]),
+    vertexAttribI4uiv: (index: number, v: ArrayLike<number>) => raw.glVertexAttribI4ui(index, v[0], v[1], v[2], v[3]),
     vertexAttribPointer: (index: number, size: number, type: number, normalized: boolean, stride: number, offset: number) =>
       raw.glVertexAttribPointer(index, size, type, b(normalized), stride, offset),
     vertexAttribIPointer: (index: number, size: number, type: number, stride: number, offset: number) =>

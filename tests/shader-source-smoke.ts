@@ -10,6 +10,8 @@
  *     struct accumulated into (Babylon's area lights) and a builtin
  *   - getShaderSource returns the page's own source
  *   - a uniform value given as a string converts to a number, as in a browser
+ *   - vertexAttrib4f sets a disabled attribute's constant value; sampleCoverage
+ *     and hint exist (WebGL methods Babylon doesn't call, but pages may)
  */
 import { resolveProfile } from "@kirknock/node-openxr-core/profile.js";
 import { createHeadlessGlesContext } from "../src/gles-ffi.js";
@@ -27,7 +29,7 @@ const g = createWebGL2Context() as unknown as Any;
 
 const VERTEX = "#version 300 es\nvoid main() { vec2 p = vec2(float((gl_VertexID & 1) << 2) - 1.0, float((gl_VertexID & 2) << 1) - 1.0); gl_Position = vec4(p, 0.0, 1.0); }";
 
-function program(fragment: string): Any {
+function program(fragment: string, vertex = VERTEX): Any {
   const compile = (type: number, source: string): Any => {
     const shader = g.createShader(type);
     g.shaderSource(shader, source);
@@ -36,7 +38,7 @@ function program(fragment: string): Any {
     return shader;
   };
   const p = g.createProgram();
-  g.attachShader(p, compile(g.VERTEX_SHADER, VERTEX));
+  g.attachShader(p, compile(g.VERTEX_SHADER, vertex));
   const fs = compile(g.FRAGMENT_SHADER, fragment);
   g.attachShader(p, fs);
   g.linkProgram(p);
@@ -111,6 +113,19 @@ g.uniform1f(g.getUniformLocation(halfRed, "v"), "0.5");
 const red = draw(halfRed);
 if (red < 126 || red > 129) fail(`uniform1f with "0.5" drew red ${red}, not ~128`);
 console.log("[shader-source] uniform value as a string: converted");
+
+// 5. A disabled attribute reads its constant value (vertexAttrib4f), as the default (0,0,0,1) otherwise.
+const constant = program(
+  "#version 300 es\nprecision highp float;\nin vec4 tint;\nout vec4 o;\nvoid main() { o = tint; }",
+  "#version 300 es\nlayout(location = 3) in vec4 color;\nout vec4 tint;\nvoid main() { vec2 p = vec2(float((gl_VertexID & 1) << 2) - 1.0, float((gl_VertexID & 2) << 1) - 1.0); tint = color; gl_Position = vec4(p, 0.0, 1.0); }",
+);
+g.disableVertexAttribArray(3);
+g.vertexAttrib4f(3, 1, 0, 0, 1);
+if (draw(constant) !== 255) fail("vertexAttrib4f did not set the constant attribute value");
+g.vertexAttrib4f(3, 0, 0, 0, 1);
+g.sampleCoverage(1, false);
+g.hint(g.GENERATE_MIPMAP_HINT, g.DONT_CARE);
+console.log("[shader-source] vertexAttrib4f, sampleCoverage, hint");
 
 if (g.getError() !== g.NO_ERROR) fail("GL error");
 console.log("SHADER-SOURCE SMOKE: PASS");

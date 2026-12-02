@@ -41,6 +41,8 @@ const PROTOTYPES: Record<string, string> = {
   glLineWidth: "void glLineWidth(float width)",
   glPixelStorei: "void glPixelStorei(uint32_t pname, int32_t param)",
   glPolygonOffset: "void glPolygonOffset(float factor, float units)",
+  glSampleCoverage: "void glSampleCoverage(float value, uint8_t invert)",
+  glHint: "void glHint(uint32_t target, uint32_t mode)",
   glScissor: "void glScissor(int32_t x, int32_t y, int32_t width, int32_t height)",
   glStencilFunc: "void glStencilFunc(uint32_t func, int32_t ref, uint32_t mask)",
   glStencilFuncSeparate:
@@ -135,6 +137,9 @@ const PROTOTYPES: Record<string, string> = {
   glEnableVertexAttribArray: "void glEnableVertexAttribArray(uint32_t index)",
   glIsVertexArray: "uint8_t glIsVertexArray(uint32_t array)",
   glVertexAttribDivisor: "void glVertexAttribDivisor(uint32_t index, uint32_t divisor)",
+  glVertexAttrib4f: "void glVertexAttrib4f(uint32_t index, float x, float y, float z, float w)",
+  glVertexAttribI4i: "void glVertexAttribI4i(uint32_t index, int32_t x, int32_t y, int32_t z, int32_t w)",
+  glVertexAttribI4ui: "void glVertexAttribI4ui(uint32_t index, uint32_t x, uint32_t y, uint32_t z, uint32_t w)",
   glVertexAttribIPointer:
     "void glVertexAttribIPointer(uint32_t index, int32_t size, uint32_t type, int32_t stride, int64_t offset)",
   glVertexAttribPointer:
