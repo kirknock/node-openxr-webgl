@@ -1,5 +1,5 @@
 // Test groups for nodexr-test (@kirknock/node-openxr-core).
 export const GROUPS = {
-  gl: ["tests/webgl2-smoke.ts", "tests/canvas2d-smoke.ts"],
+  gl: ["tests/webgl2-smoke.ts", "tests/canvas2d-smoke.ts", "tests/pbr-brdf-lut-smoke.ts"],
   xr: ["tests/conformance-smoke.ts"],
 };
