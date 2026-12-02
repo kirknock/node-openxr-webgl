@@ -74,6 +74,8 @@ export interface GlesContext {
     destroyContext: XrFn;
     terminate: XrFn;
     getError: XrFn;
+    createContext: XrFn;
+    getCurrentContext: XrFn;
   };
   gl: {
     getString: XrFn;
@@ -84,6 +86,25 @@ export interface GlesContext {
     finish: XrFn;
     getError: XrFn;
   };
+}
+
+let lastContext: GlesContext | null = null;
+
+/** The context createHeadlessGlesContext made last (the page's), or null. */
+export function headlessGlesContext(): GlesContext | null {
+  return lastContext;
+}
+
+/**
+ * Another GLES 3 context on the same display and config, not sharing objects
+ * with the first: a second canvas's WebGL context (offscreen-context.ts).
+ * Not made current.
+ */
+export function createSecondGlesContext(base: GlesContext): unknown {
+  const attribs = new Int32Array([EGL.CONTEXT_CLIENT_VERSION, 3, EGL.NONE]);
+  const context = base.egl.createContext(base.display, base.config, null, attribs);
+  if (context === null || context === undefined) eglFail(base.egl.getError, "eglCreateContext (second context)");
+  return context;
 }
 
 function eglFail(eglGetError: XrFn, what: string): never {
@@ -121,6 +142,7 @@ export function createHeadlessGlesContext(profile: AppProfile): GlesContext {
     "int32_t eglDestroyContext(void *dpy, void *ctx)",
   ) as XrFn;
   const eglTerminate = eglLib.func("int32_t eglTerminate(void *dpy)") as XrFn;
+  const eglGetCurrentContext = eglLib.func("void *eglGetCurrentContext()") as XrFn;
 
   // eglGetProcAddress doubles as the MNDX binding's getProcAddress member.
   const eglGetProcAddress = eglLib.func(
@@ -248,7 +270,7 @@ export function createHeadlessGlesContext(profile: AppProfile): GlesContext {
     glesLog.info(`hardware GL renderer: ${glRenderer}`);
   }
 
-  return {
+  lastContext = {
     platform,
     display,
     config,
@@ -265,6 +287,8 @@ export function createHeadlessGlesContext(profile: AppProfile): GlesContext {
       destroyContext: eglDestroyContext,
       terminate: eglTerminate,
       getError: eglGetError,
+      createContext: eglCreateContext,
+      getCurrentContext: eglGetCurrentContext,
     },
     gl: {
       getString: glGetString,
@@ -276,4 +300,5 @@ export function createHeadlessGlesContext(profile: AppProfile): GlesContext {
       getError: glGetError,
     },
   };
+  return lastContext;
 }
