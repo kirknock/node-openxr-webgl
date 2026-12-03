@@ -1,6 +1,6 @@
 {
   "name": "@kirknock/node-openxr-webgl",
-  "version": "0.3.4",
+  "version": "0.3.5",
   "type": "module",
   "description": "The WebGL2 renderer: a first-party WebGL2 shim over the OpenXR session's own EGL/GLES 3 context.",
   "license": "MIT",
