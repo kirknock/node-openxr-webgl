@@ -10,13 +10,10 @@
  *     floor-flash probe — near-white share of the left eye's lower third;
  *     logged every 30 frames and on spikes, with the meshes drawn then
  */
-import { debugLogger } from "@kirknock/node-openxr-core/log.js";
+import { debugLogger, type Logger } from "@kirknock/node-openxr-core/log.js";
 import type { EyeViewPose } from "@kirknock/node-openxr-core/xr/session.js";
 import type { WebGL2Shim, WebGL2ShimExtras } from "./webgl2-shim.js";
-
-const pixelDebugLog = debugLogger("pixel", "main");
-const poseDebugLog = debugLogger("input", "pose:debug");
-const sceneDebugLog = debugLogger("scene", "scene:debug");
+import type { XrEnvDebug } from "@kirknock/node-openxr-core/config/xr-env-debug.js";
 
 type BabylonScene = {
   activeCamera: { globalPosition: { x: number; y: number; z: number } } | null;
@@ -29,10 +26,21 @@ export class PlatformDiagnostics {
   private whiteBaseline = -1;
   private engineStore: { LastCreatedScene: BabylonScene | null } | null = null;
 
-  constructor(private readonly gl: WebGL2Shim & WebGL2ShimExtras) {}
+  private readonly pixelDebugLog: Logger;
+  private readonly poseDebugLog: Logger;
+  private readonly sceneDebugLog: Logger;
+
+  constructor(
+    private readonly gl: WebGL2Shim & WebGL2ShimExtras,
+    debug: XrEnvDebug,
+  ) {
+    this.pixelDebugLog = debugLogger(debug, "pixel", "main");
+    this.poseDebugLog = debugLogger(debug, "input", "pose:debug");
+    this.sceneDebugLog = debugLogger(debug, "scene", "scene:debug");
+  }
 
   async init(): Promise<void> {
-    if (poseDebugLog.enabled || sceneDebugLog.enabled) {
+    if (this.poseDebugLog.enabled || this.sceneDebugLog.enabled) {
       const { EngineStore } = await import("@babylonjs/core/Engines/engineStore.js");
       this.engineStore = EngineStore;
     }
@@ -40,9 +48,9 @@ export class PlatformDiagnostics {
 
   /** Called with the rendered image still acquired. */
   frameRendered(frame: number, glName: number, width: number, height: number, views: EyeViewPose[]): void {
-    if (poseDebugLog.enabled && frame % 30 === 0) this.logPose(frame, views);
-    const sample = pixelDebugLog.enabled && frame % 30 === 0;
-    if (!sample && !sceneDebugLog.enabled) return;
+    if (this.poseDebugLog.enabled && frame % 30 === 0) this.logPose(frame, views);
+    const sample = this.pixelDebugLog.enabled && frame % 30 === 0;
+    if (!sample && !this.sceneDebugLog.enabled) return;
     const px = this.gl.readForeignTexturePixels(glName, width, height);
     if (sample) {
       const at = (x: number, y: number): string => {
@@ -50,9 +58,9 @@ export class PlatformDiagnostics {
         return `${px[i]},${px[i + 1]},${px[i + 2]},${px[i + 3]}`;
       };
       this.lastSample = `frame ${frame}: left-eye center=(${at(width / 4, height / 2)}) right-eye center=(${at((3 * width) / 4, height / 2)}) top=(${at(width / 4, height - 5)})`;
-      pixelDebugLog.info(this.lastSample);
+      this.pixelDebugLog.info(this.lastSample);
     }
-    if (sceneDebugLog.enabled) this.sceneProbe(frame, px, width, height);
+    if (this.sceneDebugLog.enabled) this.sceneProbe(frame, px, width, height);
   }
 
   private logPose(frame: number, views: EyeViewPose[]): void {
@@ -60,7 +68,7 @@ export class PlatformDiagnostics {
     if (v === undefined) return;
     const f = (n: number): string => n.toFixed(3);
     const cam = this.engineStore?.LastCreatedScene?.activeCamera?.globalPosition;
-    poseDebugLog.info(
+    this.poseDebugLog.info(
       `frame ${frame} eye0 pos=(${f(v.position.x)},${f(v.position.y)},${f(v.position.z)}) ` +
         `quat=(${f(v.orientation.x)},${f(v.orientation.y)},${f(v.orientation.z)},${f(v.orientation.w)}) ` +
         `fov=(l${f(v.fov.angleLeft)} r${f(v.fov.angleRight)} u${f(v.fov.angleUp)} d${f(v.fov.angleDown)})` +
@@ -83,11 +91,11 @@ export class PlatformDiagnostics {
     const spike = base >= 0 && pct > Math.max(5, base * 4);
     this.whiteBaseline = base < 0 ? pct : base * 0.95 + Math.min(pct, base * 2 + 1) * 0.05;
     if (!spike && frame % 30 !== 0) return;
-    sceneDebugLog.info(`frame ${frame}: floorWhite=${pct.toFixed(1)}% baseline=${this.whiteBaseline.toFixed(1)}%${spike ? " SPIKE" : ""}`);
+    this.sceneDebugLog.info(`frame ${frame}: floorWhite=${pct.toFixed(1)}% baseline=${this.whiteBaseline.toFixed(1)}%${spike ? " SPIKE" : ""}`);
     if (spike) {
       const active = this.engineStore?.LastCreatedScene?.getActiveMeshes();
       const drawn = active === undefined ? [] : active.data.slice(0, active.length).map((m) => `${m.name}(${m.material?.name ?? "-"})`);
-      sceneDebugLog.info(`frame ${frame}: drawn=[${drawn.join(" ")}]`);
+      this.sceneDebugLog.info(`frame ${frame}: drawn=[${drawn.join(" ")}]`);
     }
   }
 }

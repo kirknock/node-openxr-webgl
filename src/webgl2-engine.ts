@@ -10,6 +10,7 @@ import { createHeadlessCanvas, type HeadlessCanvas } from "@kirknock/node-openxr
 import { installBrowserEnvironment, type AppCanvas } from "@kirknock/node-openxr-core/platform/browser-env.js";
 import { preloadStandardMaterialShaders, SHADER_LANGUAGE } from "@kirknock/node-openxr-core/platform/babylon-headless.js";
 import { installCanvasWebGL } from "./offscreen-context.js";
+import type { XrEnv } from "@kirknock/node-openxr-core/config/xr-env.js";
 
 /** Canvas whose getContext("webgl2") returns the koffi-backed shim. */
 export function createHeadlessWebglCanvas(gl: WebGL2Shim, width = 1, height = 1): HeadlessCanvas {
@@ -17,13 +18,13 @@ export function createHeadlessWebglCanvas(gl: WebGL2Shim, width = 1, height = 1)
 }
 
 /** The browser surface on a WebGL2 shim context, whose canvas it returns. */
-export async function createBrowserEnvironment(gl: WebGL2Shim, width: number, height: number): Promise<AppCanvas> {
+export async function createBrowserEnvironment(gl: WebGL2Shim, width: number, height: number, env: XrEnv): Promise<AppCanvas> {
   installWebGL2GlobalClasses();
-  const canvas = await installBrowserEnvironment(width, height, () => createHeadlessWebglCanvas(gl, width, height));
+  const canvas = await installBrowserEnvironment(width, height, () => createHeadlessWebglCanvas(gl, width, height), env);
   // Browser invariant IWER relies on: the context knows its canvas.
   gl.canvas = canvas;
   // Canvases the page creates get their own WebGL2 context (offscreen-context.ts).
-  installCanvasWebGL();
+  installCanvasWebGL(env.debug);
   await preloadStandardMaterialShaders(SHADER_LANGUAGE.GLSL);
   return canvas;
 }

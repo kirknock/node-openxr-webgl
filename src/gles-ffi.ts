@@ -9,12 +9,12 @@
  */
 import koffi from "koffi";
 import { openSync } from "node:fs";
-import { settleAutoProfile, type AppProfile } from "@kirknock/node-openxr-core/profile.js";
+import { settleAutoProfile, type AppProfile } from "@kirknock/node-openxr-core/config/profile.js";
+import type { XrEnv } from "@kirknock/node-openxr-core/config/xr-env.js";
 import { debugLogger, logger } from "@kirknock/node-openxr-core/log.js";
 
 const glesLog = logger("gles");
 /** GBM probe failures are expected on machines without it — XR_INPUT_DEBUG only. */
-const glesDebugLog = debugLogger("input", "gles");
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -118,7 +118,8 @@ function eglFail(eglGetError: XrFn, what: string): never {
  * profile's auto mode is settled once the real GL renderer string is known
  * (software rasterizer => dev).
  */
-export function createHeadlessGlesContext(profile: AppProfile): GlesContext {
+export function createHeadlessGlesContext(profile: AppProfile, env: XrEnv): GlesContext {
+  const glesDebugLog = debugLogger(env.debug, "input", "gles");
   const eglLib = koffi.load("libEGL.so.1");
   const glLib = koffi.load("libGLESv2.so.2");
 
@@ -255,7 +256,7 @@ export function createHeadlessGlesContext(profile: AppProfile): GlesContext {
   const glVersion = String(glGetString(0x1f02)); // GL_VERSION
   const glRenderer = String(glGetString(0x1f01)); // GL_RENDERER
   const software = /llvmpipe|softpipe|swiftshader/i.test(glRenderer);
-  const settled = settleAutoProfile(profile, glRenderer);
+  const settled = settleAutoProfile(profile, glRenderer, env);
   if (software) {
     if (settled.mode === "perf") {
       glesLog.warn(

@@ -9,7 +9,8 @@
  * PBR read roughness 0 from the roughness-1 row: smooth surfaces and PBR
  * skyboxes came out too bright (Babylon.js's PBR visualization tests).
  */
-import { resolveProfile } from "@kirknock/node-openxr-core/profile.js";
+import { resolveProfile } from "@kirknock/node-openxr-core/config/profile.js";
+import { xrEnv, xrEnvDebug } from "@kirknock/node-openxr-core/config/config.js";
 import { createHeadlessGlesContext } from "../src/gles-ffi.js";
 import { createWebGL2Context } from "../src/webgl2-shim.js";
 import { createBrowserEnvironment } from "../src/webgl2-engine.js";
@@ -24,9 +25,10 @@ function fail(msg: string): never {
 type Any = Record<string, any>;
 
 async function main(): Promise<void> {
-  createHeadlessGlesContext(resolveProfile());
-  const gl = createWebGL2Context();
-  const canvas = await createBrowserEnvironment(gl, SIZE, SIZE);
+  const env = xrEnv(process.env, xrEnvDebug(process.env));
+  createHeadlessGlesContext(resolveProfile(env), env);
+  const gl = createWebGL2Context(env.debug);
+  const canvas = await createBrowserEnvironment(gl, SIZE, SIZE, env);
   const BABYLON = (await import("@babylonjs/core")) as Any;
   const engine: Any = new BABYLON.Engine(canvas, false);
   const scene: Any = new BABYLON.Scene(engine);

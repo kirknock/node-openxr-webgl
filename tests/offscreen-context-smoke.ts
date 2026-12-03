@@ -8,7 +8,8 @@
  *     (DumpTools asks for premultipliedAlpha false)
  *   - the page's own context keeps its state and stays current
  */
-import { resolveProfile } from "@kirknock/node-openxr-core/profile.js";
+import { resolveProfile } from "@kirknock/node-openxr-core/config/profile.js";
+import { xrEnv, xrEnvDebug } from "@kirknock/node-openxr-core/config/config.js";
 import { decodeImage } from "@kirknock/node-openxr-core/platform/image-polyfill.js";
 import { createHeadlessGlesContext } from "../src/gles-ffi.js";
 import { createWebGL2Context } from "../src/webgl2-shim.js";
@@ -22,9 +23,10 @@ function fail(msg: string): never {
 type Any = Record<string, any>;
 
 async function main(): Promise<void> {
-  createHeadlessGlesContext(resolveProfile());
-  const gl = createWebGL2Context() as unknown as Any;
-  const canvas = await createBrowserEnvironment(gl as never, 64, 64);
+  const env = xrEnv(process.env, xrEnvDebug(process.env));
+  createHeadlessGlesContext(resolveProfile(env), env);
+  const gl = createWebGL2Context(env.debug) as unknown as Any;
+  const canvas = await createBrowserEnvironment(gl as never, 64, 64, env);
   const BABYLON = (await import("@babylonjs/core")) as Any;
   const engine: Any = new BABYLON.Engine(canvas, false);
 

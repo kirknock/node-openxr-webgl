@@ -29,12 +29,15 @@ class GlesSessionGraphics implements SessionGraphics<number> {
   gles!: GlesContext;
   private swapchains: EyeSwapchains | null = null;
 
-  constructor(private readonly profile: import("@kirknock/node-openxr-core/profile.js").AppProfile) {}
+  constructor(
+    private readonly profile: import("@kirknock/node-openxr-core/config/profile.js").AppProfile,
+    private readonly env: import("@kirknock/node-openxr-core/config/xr-env.js").XrEnv,
+  ) {}
 
   createSession(context: SessionContext): unknown {
     const { xr, bootstrap } = context;
     // GLES context on this thread, then the session bound to it.
-    this.gles = createHeadlessGlesContext(this.profile);
+    this.gles = createHeadlessGlesContext(this.profile, this.env);
     sessionLog.info(
       `EGL platform=${this.gles.platform} vendor=${this.gles.vendor} ` +
         `gl=${this.gles.glVersion} renderer=${this.gles.glRenderer}`,
@@ -79,9 +82,13 @@ class GlesSessionGraphics implements SessionGraphics<number> {
 export class OpenXrGlesSession extends OpenXrSession<number> {
   private readonly glesGraphics: GlesSessionGraphics;
 
-  constructor(profile: import("@kirknock/node-openxr-core/profile.js").AppProfile, timing: import("@kirknock/node-openxr-core/timing.js").FrameTiming) {
-    const graphics = new GlesSessionGraphics(profile);
-    super(profile, timing, graphics);
+  constructor(
+    profile: import("@kirknock/node-openxr-core/config/profile.js").AppProfile,
+    timing: import("@kirknock/node-openxr-core/timing.js").FrameTiming,
+    env: import("@kirknock/node-openxr-core/config/xr-env.js").XrEnv,
+  ) {
+    const graphics = new GlesSessionGraphics(profile, env);
+    super(profile, timing, graphics, env);
     this.glesGraphics = graphics;
   }
 

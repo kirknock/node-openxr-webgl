@@ -12,7 +12,8 @@
  *   - setting the target leaves the page's scissor test and depth and
  *     stencil write masks as they were
  */
-import { resolveProfile } from "@kirknock/node-openxr-core/profile.js";
+import { resolveProfile } from "@kirknock/node-openxr-core/config/profile.js";
+import { xrEnv, xrEnvDebug } from "@kirknock/node-openxr-core/config/config.js";
 import { createHeadlessGlesContext } from "../src/gles-ffi.js";
 import { createWebGL2Context } from "../src/webgl2-shim.js";
 
@@ -23,8 +24,9 @@ function fail(msg: string): never {
 
 type Any = Record<string, any>;
 
-createHeadlessGlesContext(resolveProfile());
-const g = createWebGL2Context() as unknown as Any;
+const env = xrEnv(process.env, xrEnvDebug(process.env));
+createHeadlessGlesContext(resolveProfile(env), env);
+const g = createWebGL2Context(env.debug) as unknown as Any;
 
 const SIZE = 4;
 const target = g.createTexture();

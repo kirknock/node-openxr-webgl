@@ -8,9 +8,7 @@
 import { GL_CONSTANTS as C } from "./generated/gl-constants.gen.js";
 import type { RawGl } from "./gles3-bindings.js";
 import { debugLogger } from "@kirknock/node-openxr-core/log.js";
-
-/** Extensions Babylon probes and the shim does not offer — routine, so debug only. */
-const extensionProbeLog = debugLogger("gl", "webgl2-shim");
+import type { XrEnvDebug } from "@kirknock/node-openxr-core/config/xr-env-debug.js";
 
 const UNMASKED_VENDOR = 0x9245; // WEBGL_debug_renderer_info
 const UNMASKED_RENDERER = 0x9246;
@@ -29,7 +27,9 @@ const ARRAY_PARAMS = new Map<number, readonly [number, boolean]>([
 const BOOLEAN_PARAMS = new Set<number>([C.DEPTH_WRITEMASK]);
 const FLOAT_PARAMS = new Set<number>([C.MAX_TEXTURE_MAX_ANISOTROPY_EXT]);
 
-export function capabilityMethods(raw: RawGl) {
+export function capabilityMethods(raw: RawGl, debug: XrEnvDebug) {
+  /** Extensions Babylon probes and the shim does not offer — routine, so debug only. */
+  const extensionProbeLog = debugLogger(debug, "gl", "webgl2-shim");
   const esVersion = /OpenGL ES (\d+)\.(\d+)/.exec(String(raw.glGetString(C.VERSION)));
   const esAtLeast32 = esVersion !== null && Number(esVersion[1]) * 10 + Number(esVersion[2]) >= 32;
   const probedMissingExtensions = new Set<string>();

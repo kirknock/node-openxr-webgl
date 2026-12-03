@@ -7,6 +7,7 @@
  * layer to transparent black each frame, as browsers do.
  */
 import { startPlatform, type NodeXrPlatform } from "@kirknock/node-openxr-core/platform/node-xr.js";
+import type { XrEnv } from "@kirknock/node-openxr-core/config/xr-env.js";
 import type { OpenXrGlesSession } from "./gles-session.js";
 import type { WebGL2Shim, WebGL2ShimExtras } from "./webgl2-shim.js";
 import { GL_CONSTANTS } from "./generated/gl-constants.gen.js";
@@ -19,23 +20,23 @@ export interface WebGlInternals {
   onFrameRendered?: (frame: number, glName: number, width: number, height: number) => void;
 }
 
-export async function startNodeXR(options: { applicationName?: string; passthrough?: boolean } = {}): Promise<NodeXrPlatform<WebGlInternals>> {
-  return startPlatform<number, WebGlInternals>(options, async (profile, timing, applicationName) => {
+export async function startNodeXR(options: { applicationName?: string; passthrough?: boolean; env: XrEnv }): Promise<NodeXrPlatform<WebGlInternals>> {
+  return startPlatform<number, WebGlInternals>(options, async (profile, timing, applicationName, _iwerDevice, env) => {
     // OpenXR session: creates the EGL context and a side-by-side swapchain.
     const { OpenXrGlesSession } = await import("./gles-session.js");
-    const session = new OpenXrGlesSession(profile, timing);
+    const session = new OpenXrGlesSession(profile, timing, env);
     // Starts opaque; run() switches to see-through if the app enters immersive-ar.
     await session.init(applicationName, { swapchainLayout: "side-by-side", seeThrough: false });
     const { width, height } = session.swapchainImageSize;
 
     // WebGL2 on that context + the browser surface the app's Babylon uses.
     const { createWebGL2Context } = await import("./webgl2-shim.js");
-    const gl = createWebGL2Context();
+    const gl = createWebGL2Context(env.debug);
     gl.setDrawingBufferSize(width, height);
-    const canvas = await createBrowserEnvironment(gl, width, height);
+    const canvas = await createBrowserEnvironment(gl, width, height, env);
 
     const { PlatformDiagnostics } = await import("./diagnostics.js");
-    const diagnostics = new PlatformDiagnostics(gl);
+    const diagnostics = new PlatformDiagnostics(gl, env.debug);
     const internals: WebGlInternals = { session, gl };
     return {
       session,

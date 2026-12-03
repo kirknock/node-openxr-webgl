@@ -10,7 +10,8 @@
  * Usage: npm run probe:input [-- --frames 90]
  */
 import { OpenXrGlesSession } from "../gles-session.js";
-import { resolveProfile } from "@kirknock/node-openxr-core/profile.js";
+import { resolveProfile } from "@kirknock/node-openxr-core/config/profile.js";
+import { xrEnv, xrEnvDebug } from "@kirknock/node-openxr-core/config/config.js";
 import { FrameTiming } from "@kirknock/node-openxr-core/timing.js";
 import { argInt } from "@kirknock/node-openxr-core/args.js";
 import { OpenXrInput, type HandInputState } from "@kirknock/node-openxr-core/xr/input.js";
@@ -30,7 +31,8 @@ function describeHand(hand: HandInputState): string {
 
 async function main(): Promise<void> {
   const frames = argInt("frames", 90);
-  const session = new OpenXrGlesSession(resolveProfile(), new FrameTiming(false));
+  const env = xrEnv(process.env, xrEnvDebug(process.env));
+  const session = new OpenXrGlesSession(resolveProfile(env), new FrameTiming(false), env);
   try {
     await session.init("node-openxr-input-probe");
 

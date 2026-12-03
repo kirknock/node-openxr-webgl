@@ -8,7 +8,8 @@
  */
 import { OpenXrGlesSession } from "../gles-session.js";
 import type { FrameSource } from "@kirknock/node-openxr-core/xr/session.js";
-import { resolveProfile } from "@kirknock/node-openxr-core/profile.js";
+import { resolveProfile } from "@kirknock/node-openxr-core/config/profile.js";
+import { xrEnv, xrEnvDebug } from "@kirknock/node-openxr-core/config/config.js";
 import { FrameTiming } from "@kirknock/node-openxr-core/timing.js";
 import { argInt } from "@kirknock/node-openxr-core/args.js";
 
@@ -78,7 +79,8 @@ function makeTestPattern(): FrameSource {
 
 async function main(): Promise<void> {
   const frames = argInt("frames", 120);
-  const session = new OpenXrGlesSession(resolveProfile(), new FrameTiming(false));
+  const env = xrEnv(process.env, xrEnvDebug(process.env));
+  const session = new OpenXrGlesSession(resolveProfile(env), new FrameTiming(false), env);
   const t0 = Date.now();
   try {
     await session.init("node-openxr-pattern");

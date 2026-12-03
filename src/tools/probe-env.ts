@@ -5,17 +5,19 @@
  * machine:  npm run probe:env
  */
 import { collectStaticData, printEnvReport } from "@kirknock/node-openxr-core/env-report.js";
-import { resolveProfile } from "@kirknock/node-openxr-core/profile.js";
+import { resolveProfile } from "@kirknock/node-openxr-core/config/profile.js";
+import { xrEnv, xrEnvDebug } from "@kirknock/node-openxr-core/config/config.js";
 import { FrameTiming } from "@kirknock/node-openxr-core/timing.js";
 
 async function main(): Promise<void> {
-  const profile = resolveProfile();
+  const env = xrEnv(process.env, xrEnvDebug(process.env));
+  const profile = resolveProfile(env);
   const report = collectStaticData(profile);
 
   // OpenXR runtime identity + view configuration (instance level only).
   try {
     const { OpenXrGlesSession } = await import("../gles-session.js");
-    const session = new OpenXrGlesSession(profile, new FrameTiming(false));
+    const session = new OpenXrGlesSession(profile, new FrameTiming(false), env);
     await session.init("node-openxr-env-probe");
     const gles = session.glesContext;
     report.gl = {

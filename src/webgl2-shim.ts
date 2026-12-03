@@ -23,7 +23,7 @@
  * XR_GL_DEBUG=1 wraps every call with a glGetError check.
  */
 import koffi from "koffi";
-import { xrEnv } from "@kirknock/node-openxr-core/config.js";
+import type { XrEnvDebug } from "@kirknock/node-openxr-core/config/xr-env-debug.js";
 import { GL_CONSTANTS } from "./generated/gl-constants.gen.js";
 import { loadGles3, type RawFn, type RawGl } from "./gles3-bindings.js";
 import { logger } from "@kirknock/node-openxr-core/log.js";
@@ -88,7 +88,7 @@ export function installWebGL2GlobalClasses(): void {
   }
 }
 
-function shimMethods(raw: RawGl, defaultFramebuffer: DefaultFramebuffer, textures: ReturnType<typeof textureMethods>["methods"]) {
+function shimMethods(raw: RawGl, defaultFramebuffer: DefaultFramebuffer, textures: ReturnType<typeof textureMethods>["methods"], debug: XrEnvDebug) {
   const missingMethodCalls = new Set<string>();
   /** The GL framebuffer bound for `binding` (DRAW_/READ_FRAMEBUFFER_BINDING). */
   const boundFramebuffer = (binding: number): number => {
@@ -368,7 +368,7 @@ function shimMethods(raw: RawGl, defaultFramebuffer: DefaultFramebuffer, texture
       return out[0];
     },
 
-    ...capabilityMethods(raw),
+    ...capabilityMethods(raw, debug),
   };
 }
 
@@ -408,7 +408,7 @@ export interface WebGL2ShimExtras {
   readForeignTexturePixels(name: number, width: number, height: number): Uint8Array;
 }
 
-export function createWebGL2Context(): WebGL2Shim & WebGL2ShimExtras {
+export function createWebGL2Context(debug: XrEnvDebug): WebGL2Shim & WebGL2ShimExtras {
   const raw = loadGles3();
   if (raw.missing.length > 0) {
     webgl2ShimLog.warn(`not exported by driver: ${raw.missing.join(", ")}`);
@@ -424,17 +424,17 @@ export function createWebGL2Context(): WebGL2Shim & WebGL2ShimExtras {
   let drawingBufferHeight = 1;
   const defaultFramebuffer = new DefaultFramebuffer(raw);
   const textures = textureMethods(raw);
-  const methods: Record<string, unknown> = shimMethods(raw, defaultFramebuffer, textures.methods);
+  const methods: Record<string, unknown> = shimMethods(raw, defaultFramebuffer, textures.methods, debug);
   const gl: Record<string, unknown> = { ...GL_CONSTANTS, ...methods };
 
   // XR_GL_DEBUG=1: per-call glGetError assert (huge slowdown; debugging only).
   // XR_GL_DEBUG=1 XR_GL_TRACE=all additionally logs key pipeline calls.
-  if (xrEnv().debug.gl) {
+  if (debug.gl) {
     for (const [key, value] of Object.entries(methods)) {
       if (typeof value !== "function") continue;
       const original = value as (...a: unknown[]) => unknown;
       if (
-        xrEnv().debug.glTraceAll &&
+        debug.glTraceAll &&
         /^(compileShader|linkProgram|useProgram|bindFramebuffer|framebufferTexture2D|framebufferRenderbuffer|renderbufferStorage|drawElements|drawArrays|drawElementsInstanced|drawArraysInstanced|bindBufferBase|viewport|enableVertexAttribArray|vertexAttribPointer|texStorage2D)$/.test(key)
       ) {
         gl[key] = (...args: unknown[]) => {

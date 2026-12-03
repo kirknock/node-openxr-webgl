@@ -20,6 +20,7 @@ import { GL_CONSTANTS as C } from "./generated/gl-constants.gen.js";
 import { createSecondGlesContext, headlessGlesContext } from "./gles-ffi.js";
 import { createWebGL2Context, type WebGL2Shim, type WebGL2ShimExtras } from "./webgl2-shim.js";
 import { setCanvasWebGLFactory } from "@kirknock/node-openxr-core/platform/canvas-2d.js";
+import type { XrEnvDebug } from "@kirknock/node-openxr-core/config/xr-env-debug.js";
 
 interface SizedCanvas {
   width: number;
@@ -36,7 +37,7 @@ export interface OffscreenWebGL2 {
 const address = (pointer: unknown): bigint => (pointer === null || pointer === undefined ? 0n : BigInt(koffi.address(pointer)));
 
 /** A new WebGL2 context for `canvas`, or null when no page GLES context exists. */
-export function createOffscreenWebGL2(canvas: SizedCanvas): OffscreenWebGL2 | null {
+export function createOffscreenWebGL2(canvas: SizedCanvas, debug: XrEnvDebug): OffscreenWebGL2 | null {
   const base = headlessGlesContext();
   if (base === null) return null;
   const context = createSecondGlesContext(base);
@@ -57,7 +58,7 @@ export function createOffscreenWebGL2(canvas: SizedCanvas): OffscreenWebGL2 | nu
   enter();
   let gl: WebGL2Shim & WebGL2ShimExtras;
   try {
-    gl = createWebGL2Context();
+    gl = createWebGL2Context(debug);
   } finally {
     leave();
   }
@@ -153,9 +154,9 @@ export function createOffscreenWebGL2(canvas: SizedCanvas): OffscreenWebGL2 | nu
  * context (createHeadlessGlesContext), as a browser offers WebGL there too
  * (Babylon's DumpTools always draw with WebGL).
  */
-export function installCanvasWebGL(): void {
+export function installCanvasWebGL(debug: XrEnvDebug): void {
   setCanvasWebGLFactory((element) => {
-    const offscreen = createOffscreenWebGL2(element);
+    const offscreen = createOffscreenWebGL2(element, debug);
     if (offscreen !== null) (offscreen.gl as unknown as { canvas: unknown }).canvas = element;
     return offscreen;
   });

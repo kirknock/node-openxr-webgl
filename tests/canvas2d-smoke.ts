@@ -9,7 +9,8 @@
  *      top-first (no UNPACK_FLIP_Y) — then flipped with UNPACK_FLIP_Y
  *   4. texSubImage2D from the canvas updates the texture
  */
-import { resolveProfile } from "@kirknock/node-openxr-core/profile.js";
+import { resolveProfile } from "@kirknock/node-openxr-core/config/profile.js";
+import { xrEnv, xrEnvDebug } from "@kirknock/node-openxr-core/config/config.js";
 import { createHeadlessGlesContext } from "../src/gles-ffi.js";
 import { createWebGL2Context } from "../src/webgl2-shim.js";
 import { documentShim } from "@kirknock/node-openxr-core/platform/headless-canvas.js";
@@ -28,8 +29,9 @@ interface Ctx2d {
   fillRect(x: number, y: number, w: number, h: number): void;
 }
 
-createHeadlessGlesContext(resolveProfile());
-const gl = createWebGL2Context() as unknown as Record<string, any>;
+const env = xrEnv(process.env, xrEnvDebug(process.env));
+createHeadlessGlesContext(resolveProfile(env), env);
+const gl = createWebGL2Context(env.debug) as unknown as Record<string, any>;
 documentShim();
 installCanvas2d();
 

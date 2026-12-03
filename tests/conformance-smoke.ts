@@ -17,7 +17,8 @@
  * Usage: npm run smoke:webxr [-- --frames 24]
  */
 import { OpenXrGlesSession } from "../src/gles-session.js";
-import { resolveProfile } from "@kirknock/node-openxr-core/profile.js";
+import { resolveProfile } from "@kirknock/node-openxr-core/config/profile.js";
+import { xrEnv, xrEnvDebug } from "@kirknock/node-openxr-core/config/config.js";
 import { FrameTiming } from "@kirknock/node-openxr-core/timing.js";
 import { OpenXrInput } from "@kirknock/node-openxr-core/xr/input.js";
 import { installIwerRuntime } from "@kirknock/node-openxr-core/webxr/iwer-runtime.js";
@@ -43,19 +44,20 @@ interface Check {
 
 async function main(): Promise<void> {
   const frames = argInt("frames", 24);
+  const env = xrEnv(process.env, xrEnvDebug(process.env));
 
   // --- WebXR runtime first (same order as the app: shims before OpenXR) --
-  const { device, pump } = installIwerRuntime();
+  const { device, pump } = installIwerRuntime(env.debug);
 
   // --- native side -----------------------------------------------------
-  const session = new OpenXrGlesSession(resolveProfile(), new FrameTiming(false));
+  const session = new OpenXrGlesSession(resolveProfile(env), new FrameTiming(false), env);
   await session.init("node-openxr-webxr-smoke");
   const input = new OpenXrInput(session.xrHandle);
   input.init();
   input.attach(session);
   await session.begin();
 
-  const driver = new OpenXrIwerDriver(device, session, input, pump);
+  const driver = new OpenXrIwerDriver(device, session, input, pump, env);
 
   // --- application side (pure WebXR API) -------------------------------
   const xr = (navigator as { xr: XRSystem }).xr;

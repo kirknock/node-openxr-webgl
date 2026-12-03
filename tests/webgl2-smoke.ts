@@ -13,7 +13,8 @@
  *
  * No OpenXR session is involved; the EGL context is standalone.
  */
-import { resolveProfile } from "@kirknock/node-openxr-core/profile.js";
+import { resolveProfile } from "@kirknock/node-openxr-core/config/profile.js";
+import { xrEnv, xrEnvDebug } from "@kirknock/node-openxr-core/config/config.js";
 import { createHeadlessGlesContext } from "../src/gles-ffi.js";
 import { createWebGL2Context, installWebGL2GlobalClasses } from "../src/webgl2-shim.js";
 import { preloadMaterialShaders, SHADER_LANGUAGE } from "@kirknock/node-openxr-core/platform/babylon-headless.js";
@@ -28,11 +29,12 @@ function fail(msg: string): never {
 
 async function main(): Promise<void> {
   // --- EGL/GLES3 context (the same one the XR session would own) ----------
-  const profile = resolveProfile();
-  const gles = createHeadlessGlesContext(profile);
+  const env = xrEnv(process.env, xrEnvDebug(process.env));
+  const profile = resolveProfile(env);
+  const gles = createHeadlessGlesContext(profile, env);
   console.log(`[smoke] EGL platform=${gles.platform} renderer=${gles.glRenderer}`);
 
-  const gl = createWebGL2Context();
+  const gl = createWebGL2Context(env.debug);
   const g = gl as unknown as Record<string, any>;
 
   // --- level a: clear + readPixels (into an FBO — surfaceless EGL has no
